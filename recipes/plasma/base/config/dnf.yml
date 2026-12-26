@@ -26,3 +26,5 @@ install:
     - merkuro
     - kdepim-addons   # System integration
     - kdepim-runtime  # Accounts support
+
+    - kate # Text Editor
