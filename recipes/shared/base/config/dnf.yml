@@ -29,6 +29,7 @@ install:
     - eza
 
     - ddcutil
+    - traceroute
 
     - nm-connection-editor-desktop
     - tailscale
