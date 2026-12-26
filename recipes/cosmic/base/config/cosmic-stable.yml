@@ -6,6 +6,7 @@ install:
   packages:
     # Missing in 'cosmic-desktop'
     - cosmic-viewer
+    - cosmic-monitor
 
     # Missing dependencies
     - gvfs-mtp

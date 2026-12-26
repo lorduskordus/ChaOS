@@ -9,9 +9,9 @@ install:
 
     # Missing in 'cosmic-desktop'
     - cosmic-viewer
+    - cosmic-monitor
 
     # Missing dependencies
-    - gnome-keyring-pam # Pulls 'gnome-keyring'
     - gvfs-mtp
     - gvfs-afc
     - gvfs-gphoto2

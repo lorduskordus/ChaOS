@@ -1,7 +1,7 @@
 name: chaos-green-plasma-nvidia
 description: Customized Fedora KDE Plasma Atomic
 
-base-image: ghcr.io/ublue-os/kinoite-main
+base-image: quay.io/fedora-ostree-desktops/kinoite
 image-version: 45
 
 modules:

@@ -1,14 +1,5 @@
 # Missing dependencies
 
-### GNOME Keyring ( Needed: ✅ )
-
-Installed: Stable ✅ | Nightly ❌
-
-Packages:
-
-- **gnome-keyring-pam**
-  - Pulls 'gnome-keyring' as a dependency
-
 ### GVFS Backends ( Needed: ✅ )
 
 Installed: Stable ❌ | Nightly ❌
