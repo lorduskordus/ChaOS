@@ -4,7 +4,30 @@
 
 set -euo pipefail
 
-get-akmods() {
+setup-sbkey () {
+    curl -fLs --create-dirs \
+    "https://raw.githubusercontent.com/ublue-os/akmods/refs/heads/main/certs/public_key.der" \
+    -o /etc/pki/akmods/certs/akmods-ublue.der
+
+    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
+    if [ ! -d "${JUSTFILE_DIR}" ]; then
+        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
+        exit 1
+    fi
+
+    cat <<'EOF' > "${JUSTFILE_DIR}/90-ublue-sbkey.just"
+# Enroll Nvidia driver & KMOD signing key for secure boot - Enter password "universalblue" if prompted
+enroll-secure-boot-key:
+    #!/usr/bin/bash
+    ENROLLMENT_PASSWORD="universalblue"
+    SECUREBOOT_KEY=/etc/pki/akmods/certs/akmods-ublue.der
+    sudo mokutil --timeout -1
+    echo -e "$ENROLLMENT_PASSWORD\n$ENROLLMENT_PASSWORD" | sudo mokutil --import "$SECUREBOOT_KEY"
+    echo -e 'At next reboot, the mokutil UEFI menu UI will be displayed (*QWERTY* keyboard input and navigation).\nThen, select "Enroll MOK", and input "universalblue" as the password'
+EOF
+}
+
+get-akmods () {
     skopeo copy --retry-times 3 docker://ghcr.io/ublue-os/"${AKMODS_TYPE}":"${AKMODS_FLAVOR}"-"$(rpm -E %fedora)" dir:/tmp/akmods-rpms
     AKMODS_TARGZ=$(jq -r '.layers[].digest' </tmp/akmods-rpms/manifest.json | cut -d : -f 2)
     tar -xvzf /tmp/akmods-rpms/"$AKMODS_TARGZ" -C /tmp/
@@ -12,7 +35,13 @@ get-akmods() {
     # NOTE: kernel-rpms should auto-extract into correct location
 }
 
-install-kernel() {
+cleanup () {
+    rm -rf /tmp/akmods-rpms
+    rm -rf /tmp/kernel-rpms
+    rm -rf /tmp/rpms
+}
+
+install-kernel () {
     echo "- Replacing kernel"
 
     get-akmods
@@ -78,6 +107,10 @@ install () {
     fi
 
     build-initramfs
+
+    setup-sbkey
+
+    cleanup
 }
 
 install "coreos-stable"

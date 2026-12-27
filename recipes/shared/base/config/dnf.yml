@@ -1,12 +1,4 @@
 type: dnf
-remove:
-  packages:
-    - firefox
-    - firefox-langpacks
-
-    - fedora-third-party
-    - fedora-flathub-remote
-    - fedora-workstation-repositories
 repos:
   cleanup: true
   files:
@@ -14,24 +6,10 @@ repos:
     - https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
 install:
   packages:
-    - rsms-inter-fonts
-    - adw-gtk3-theme
-
     # Virtualization support
     - qemu     # Pulls 'edk2-ovmf' as dependency
     - libvirt  # Pulls 'libvirt-daemon-config-network' as dependency
 
-    - davfs2   # Mount WebDAV remotes as a disk
-
-    - micro
-    - fish
-    - bat
-    - eza
-
-    - ddcutil
-    - traceroute
-
-    - nm-connection-editor-desktop
     - tailscale
 
     - brave-browser

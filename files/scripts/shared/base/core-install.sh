@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-# Install ublue-os-udev-rules, android-udev-rules, ublue-os-update-services,..
-install-ublue-config () {
+# Get stuff
+prepare () {
     # Download Universal Blue packages config zip
     get-ublue-packages () {
         echo -e "\033[90mDownloading Universal Blue packages config zip file\033[0m"
@@ -18,6 +18,76 @@ install-ublue-config () {
         rm /tmp/ublue-config/packages.zip
     }
 
+    get-ublue-packages
+}
+
+# Remove no longer needed stuff
+cleanup () {
+    # Remove Universal Blue packages config dir
+    remove-ublue-packages () {
+        rm -r /tmp/ublue-config/
+    }
+
+    remove-ublue-packages
+}
+
+# Install ublue's ujust dependencies
+install-ublue-just-deps () {
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/ugum /usr/bin/ugum
+    chmod 755 /usr/bin/ugum
+
+    mkdir -p /usr/lib/ujust/
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/lib-ujust/* /usr/lib/ujust/
+}
+
+install-ublue-just-distrobox () {
+    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
+    if [ ! -d "${JUSTFILE_DIR}" ]; then
+        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
+        exit 1
+    fi
+
+    cat <<'EOF' > "${JUSTFILE_DIR}/92-ublue-distrobox.just"
+# Create distroboxes from a defined manifest
+distrobox-assemble CONTAINER="prompt" ACTION="create" FILE="/etc/distrobox/distrobox.ini":
+    #!/usr/bin/bash
+    # Distroboxes are gathered from distrobox.ini, please add them there
+    source /usr/lib/ujust/ujust.sh
+    AssembleList {{ FILE }} {{ ACTION }} {{ CONTAINER }}
+EOF
+}
+
+# Install ublue's LUKS stuff
+install-ublue-luks () {
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-luks/src/90-ublue-luks.conf /usr/lib/dracut/dracut.conf.d/
+
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-luks/src/luks* /usr/libexec/
+    chmod 755 /usr/libexec/luks*
+
+    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
+    if [ ! -d "${JUSTFILE_DIR}" ]; then
+        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
+        exit 1
+    fi
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/recipes/15-luks.just ${JUSTFILE_DIR}/91-ublue-luks.just
+}
+
+# Install ublue's media automount
+install-ublue-media-automount () {
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.py /usr/libexec/
+    chmod 755 /usr/libexec/ublue-os-media-automount.py
+
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.service /usr/lib/systemd/system/
+    cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.conf /usr/lib/tmpfiles.d/
+}
+
+# Use ZSTD compression for initramfs
+use-zstd-compression () {
+    echo 'compress="zstd"' > /usr/lib/dracut/dracut.conf.d/10-compression.conf
+}
+
+# Install various udev rules
+install-udev-rules () {
     # Universal Blue udev rules
     install-ublue-udev-rules () {
         echo -e "\033[90mCopying udev rules from Universal Blue\033[0m"
@@ -25,33 +95,45 @@ install-ublue-config () {
             /usr/lib/udev/rules.d/
     }
 
-    # Add plugdev group to sysusers.d (needed for Yubikey udev rules) (not done in Ublue)
-    add-plugdev-group () {
-        echo -e "\033[90mAdd plugdev group to sysusers.d (not done in Ublue)\033[0m"
-        echo "g plugdev -" > /usr/lib/sysusers.d/30-append-plugdev-group.conf
-    }
-
     # Game-device-udev rules
     install-game-device-rules () {
         echo -e "\033[90mDownloading game-device-udev zip file\033[0m"
         curl -fLs --create-dirs \
             https://codeberg.org/fabiscafe/game-devices-udev/archive/main.zip \
-            -o /tmp/ublue-config/game-devices-udev/main.zip
+            -o /tmp/game-devices-udev/main.zip
 
         echo -e "\033[90mUnzipping the file\033[0m"
-        unzip -q /tmp/ublue-config/game-devices-udev/main.zip \
-            -d /tmp/ublue-config/game-devices-udev/
+        unzip -q /tmp/game-devices-udev/main.zip \
+            -d /tmp/game-devices-udev/
 
-        rm /tmp/ublue-config/game-devices-udev/main.zip
+        rm /tmp/game-devices-udev/main.zip
 
         echo -e "\033[90mCopying udev rules from Game-device-udev\033[0m"
-        find /tmp/ublue-config/game-devices-udev \
+        find /tmp/game-devices-udev \
             -type f \
             -name '*.rules' \
             -exec cp {} /usr/lib/udev/rules.d/ \;
 
         echo -e "\033[90mPutting uinput to be loaded as a module in modules-load.d\033[0m"
         echo "uinput" > /usr/lib/modules-load.d/uinput.conf
+    }
+
+    # Install Oversteer udev rules
+    install-oversteer-rules () {
+        echo -e "\033[90mDownloading Oversteer udev zip file\033[0m"
+        curl -fLs --create-dirs \
+            https://github.com/berarma/oversteer/archive/refs/heads/master.zip \
+            -o /tmp/oversteer-udev/master.zip
+
+        echo -e "\033[90mUnzipping Oversteer udev zip file\033[0m"
+        unzip -q /tmp/oversteer-udev/master.zip -d /tmp/oversteer-udev/
+        rm /tmp/oversteer-udev/master.zip
+
+        echo -e "\033[90mCopying Oversteer udev rules\033[0m"
+        cp /tmp/oversteer-udev/oversteer-master/data/udev/*.rules \
+            /usr/lib/udev/rules.d/
+
+        rm -r /tmp/oversteer-udev/
     }
 
     # Android udev rule
@@ -65,234 +147,6 @@ install-ublue-config () {
         echo "g adbusers - -" > /usr/lib/sysusers.d/android-udev.conf
     }
 
-    # Install Universal Blue ujust dependencies
-    install-ublue-just-deps () {
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/ugum /usr/bin/ugum
-        chmod 755 /usr/bin/ugum
-
-        mkdir -p /usr/lib/ujust/
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/lib-ujust/* /usr/lib/ujust/
-    }
-
-    install-ublue-just-luks () {
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-luks/src/90-ublue-luks.conf /usr/lib/dracut/dracut.conf.d/
-
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-luks/src/luks* /usr/libexec/
-        chmod 755 /usr/libexec/luks*
-    }
-
-    install-ublue-media-automount () {
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.py /usr/libexec/
-        chmod 755 /usr/libexec/ublue-os-media-automount.py
-
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.service /usr/lib/systemd/system/
-        cp /tmp/ublue-config/packages-main/packages/ublue-os-media-automount-udev/ublue-os-media-automount.conf /usr/lib/tmpfiles.d/
-    }
-
-    # Use ZSTD compression for initramfs
-    use-zstd-compression () {
-        echo 'compress="zstd"' > /usr/lib/dracut/dracut.conf.d/10-compression.conf
-    }
-
-    # Remove temporary directory
-    remove-ublue-packages () {
-        rm -r /tmp/ublue-config/
-    }
-
-    install ()  {
-        get-ublue-packages
-
-        install-ublue-udev-rules
-        add-plugdev-group
-        install-game-device-rules
-        install-android-rules
-        install-ublue-just-deps
-        install-ublue-just-luks
-        install-ublue-media-automount
-        use-zstd-compression
-
-        remove-ublue-packages
-    }
-
-    install
-}
-
-# -------------------------------------------------------------------------------------------------- #
-#
-# Covering ublue-os/main here
-# Add negativo repo, modify its repo priority & replace some packages like HEIF & mesa
-# Remove chsh & install oversteer-udev rules, as I don't want to rely on potentially outdated RPM
-#
-# -------------------------------------------------------------------------------------------------- #
-
-# Add Negativo
-add-negativo-repo () {
-    dnf5 config-manager addrepo --from-repofile=https://negativo17.org/repos/fedora-multimedia.repo
-}
-
-# Replace Fedora packages with Negativos (Mesa & HEIF)
-replace-fedora-negativo () {
-    PKGS_INSTALL=(
-        libva
-        libva-intel-media-driver
-        intel-gmmlib
-        intel-mediasdk
-        mesa-dri-drivers
-        mesa-filesystem
-        mesa-libEGL
-        mesa-libGL
-        mesa-libgbm
-        mesa-va-drivers
-        mesa-vulkan-drivers
-    )
-
-    # Manually install dependency for `libheif`, as Negativo upstreamed it
-    dnf5 -y \
-        --setopt=install_weak_deps=True \
-        install \
-        libopenjph
-
-    dnf5 -y \
-        --setopt=install_weak_deps=True \
-        install \
-        --repoid=fedora-multimedia \
-        libheif
-
-    dnf5 -y \
-        --setopt=install_weak_deps=True \
-        distro-sync \
-        --repo fedora-multimedia \
-        "${PKGS_INSTALL[@]}"
-}
-
-# Remove chsh
-remove-chsh () {
-    echo -e "\033[90mRemoving chsh\033[0m"
-    rm /usr/bin/chsh
-}
-
-# Install Oversteer udev rules
-install-oversteer-rules () {
-    echo -e "\033[90mDownloading Oversteer udev zip file\033[0m"
-    curl -fLs --create-dirs \
-        https://github.com/berarma/oversteer/archive/refs/heads/master.zip \
-        -o /tmp/oversteer-udev/master.zip
-
-    echo -e "\033[90mUnzipping Oversteer udev zip file\033[0m"
-    unzip -q /tmp/oversteer-udev/master.zip -d /tmp/oversteer-udev/
-    rm /tmp/oversteer-udev/master.zip
-
-    echo -e "\033[90mCopying Oversteer udev rules\033[0m"
-    cp /tmp/oversteer-udev/oversteer-master/data/udev/*.rules \
-        /usr/lib/udev/rules.d/
-
-    rm -r /tmp/oversteer-udev/
-}
-
-# Remove avif thumbnailer, as HEIF thumbnailer already covers it (not done in Ublue)
-remove-avif-thumbnailer () {
-    echo -e "\033[90mRemove avif thumbnailer, as HEIF thumbnailer already covers it (not done in Ublue)\033[0m"
-
-    if [ -f /usr/share/thumbnailers/heif.thumbnailer ] &&
-       [ -f /usr/share/thumbnailers/avif.thumbnailer ]; then
-          rm -f /usr/share/thumbnailers/avif.thumbnailer
-    fi
-}
-
-# Install adw-gtk3 to skel (not done in Ublue)
-install-adw-gtk3 () {
-    echo -e "\033[90mInstalling adw-gtk3 theme to skel (not done in Ublue)\033[0m"
-
-    VER=$(
-        basename "$(
-            curl -Ls -o /dev/null -w %{url_effective} \
-                https://github.com/lassekongo83/adw-gtk3/releases/latest
-        )"
-    )
-
-    curl -fLs --create-dirs \
-        "https://github.com/lassekongo83/adw-gtk3/releases/download/${VER}/adw-gtk3${VER}.tar.xz" \
-        -o /tmp/adw-gtk3.tar.gz
-
-    mkdir -p /etc/skel/.local/share/themes/
-    tar -xf /tmp/adw-gtk3.tar.gz -C /etc/skel/.local/share/themes/
-
-    cp -r /etc/skel/.local/share/themes/* /usr/share/themes/
-
-    rm /tmp/adw-gtk3.tar.gz
-}
-
-# Install core packages
-install-core-packages () {
-    PKGS_REMOVE=(
-        default-fonts-cjk-sans
-        google-noto-sans-cjk-vf-fonts
-    )
-
-    PKGS_INSTALL=(
-        # Easy container stuff
-        distrobox
-
-        # Fonts
-        google-noto-sans-balinese-fonts
-        google-noto-sans-cjk-fonts
-        google-noto-sans-javanese-fonts
-        google-noto-sans-sundanese-fonts
-
-        # Audio/video
-        alsa-firmware
-
-        # Thumbnailing
-        ffmpegthumbnailer
-
-        # Utilities
-        fzf
-
-        # Some additional udev rules
-        openrgb-udev-rules
-        solaar-udev
-
-        # Yubikey stuff
-        pam-u2f
-        pam_yubico
-        pamu2fcfg
-        yubikey-manager
-
-        # Nevim
-        gvfs-nfs
-
-        # Regular packages
-        libratbag-ratbagd
-        zstd
-        wireguard-tools
-    )
-
-    PKGS_MULTIMEDIA_INSTALL=(
-        # Graphics stuff
-        intel-vaapi-driver
-        libva-utils
-
-        # Codecs
-        heif-pixbuf-loader
-
-        # Audio stuff (Negativo)
-        pipewire-libs-extra
-    )
-
-    dnf5 -y remove \
-        --no-autoremove \
-        "${PKGS_REMOVE[@]}"
-
-    dnf5 -y \
-        --setopt=install_weak_deps=True \
-        install \
-        "${PKGS_INSTALL[@]}"
-
-    dnf5 -y \
-        --setopt=install_weak_deps=True \
-        install \
-        --repoid=fedora-multimedia \
-        "${PKGS_MULTIMEDIA_INSTALL[@]}"
 }
 
 # Replaces installed free codecs with non-free ones
@@ -319,33 +173,141 @@ swap-non-free-codecs () {
         ffmpeg-libs
 }
 
-# Workaround OpenCL bug
-# https://github.com/ublue-os/main/pull/692
-fix-opencl () {
-    dnf5 -y swap \
-        --from-repo fedora \
-        OpenCL-ICD-Loader \
-        ocl-icd
+# Replace Fedora packages with Negativos (Mesa & HEIF)
+replace-fedora-negativo () {
+    dnf5 config-manager addrepo --from-repofile=https://negativo17.org/repos/fedora-multimedia.repo
+
+    PKGS_INSTALL=(
+        libva
+        libva-intel-media-driver
+        intel-gmmlib
+        intel-mediasdk
+        mesa-dri-drivers
+        mesa-filesystem
+        mesa-libEGL
+        mesa-libGL
+        mesa-libgbm
+        mesa-va-drivers
+        mesa-vulkan-drivers
+    )
+
+    dnf5 -y \
+        --setopt=install_weak_deps=True \
+        distro-sync \
+        --repo fedora-multimedia \
+        "${PKGS_INSTALL[@]}"
 }
 
-# Workaround non-working Chinese, Japanese & Korean fonts
-fix-chinese-fonts () {
-    ln -s "/usr/share/fonts/google-noto-sans-cjk-fonts" "/usr/share/fonts/noto-cjk"
+# Install core packages
+install-core-packages () {
+    PKGS_UBLUE_INSTALL=(
+        alsa-firmware
+        apr
+        apr-util
+        distrobox
+        fdk-aac
+        ffmpeg
+        ffmpeg-libs
+        ffmpegthumbnailer
+        flatpak-spawn
+        fuse
+        fzf
+        google-noto-sans-balinese-fonts
+        google-noto-sans-cjk-fonts
+        google-noto-sans-egyptian-hieroglyphs-fonts
+        google-noto-sans-javanese-fonts
+        google-noto-sans-sundanese-fonts
+        grub2-tools-extra
+        heif-pixbuf-loader
+        htop
+        intel-vaapi-driver
+        just
+        libavcodec
+        libcamera
+        libcamera-gstreamer
+        libcamera-ipa
+        libheif
+        libcamera-tools
+        libfdk-aac
+        libimobiledevice-utils
+        libratbag-ratbagd
+        libva-utils
+        lshw
+        net-tools
+        nvme-cli
+        nvtop
+        openrgb-udev-rules
+        openssl
+        pam-u2f
+        pam_yubico
+        pamu2fcfg
+        pipewire-libs-extra
+        pipewire-plugin-libcamera
+        powerstat
+        smartmontools
+        solaar-udev
+        speech-dispatcher-utils
+        squashfs-tools
+        symlinks
+        tcpdump
+        tmux
+        traceroute
+        usbmuxd
+        wireguard-tools
+        wl-clipboard
+        xhost
+        xorg-x11-xauth
+        yubikey-manager
+        zstd
+    )
+
+    PKGS_INSTALL=(
+        rsms-inter-fonts
+        adw-gtk3-theme
+        davfs2
+        ddcutil
+        nm-connection-editor-desktop
+        micro
+        fish
+        bat
+        eza
+    )
+
+    PKGS_REMOVE=(
+        firefox
+        firefox-langpacks
+        fedora-third-party
+        fedora-flathub-remote
+        fedora-workstation-repositories
+    )
+
+    dnf5 -y remove \
+        --no-autoremove \
+        "${PKGS_REMOVE[@]}"
+
+    dnf5 -y \
+        --setopt=install_weak_deps=True \
+        install \
+        "${PKGS_UBLUE_INSTALL[@]}" \
+        "${PKGS_INSTALL[@]}"
 }
 
 # Helper function to bring everything together
 install () {
-    install-ublue-config
-    add-negativo-repo
+    prepare
+
     replace-fedora-negativo
-    remove-chsh
-    install-oversteer-rules
-    remove-avif-thumbnailer
-    install-adw-gtk3
-    install-core-packages
     swap-non-free-codecs
-    fix-opencl
-    fix-chinese-fonts
+    install-core-packages
+
+    install-ublue-just-deps
+    install-ublue-just-distrobox
+    install-ublue-luks
+    install-ublue-media-automount
+    use-zstd-compression
+    install-udev-rules
+
+    cleanup
 }
 
 install

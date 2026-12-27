@@ -1,3 +1,10 @@
+# Update device firmware
+[no-exit-message]
+update-firmware:
+    fwupdmgr refresh --force
+    fwupdmgr get-updates
+    fwupdmgr update
+
 # Switch to another image
 switch-to-image WITH="bootc":
     #!/usr/bin/pkexec /usr/bin/bash

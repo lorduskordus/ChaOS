@@ -21,6 +21,7 @@ install:
     - plasma6-applets-kara
     - kwin-effect-roundcorners
     - opencloud-desktop-dolphin
+    - icoutils
 
     # KDE Plasma Calendar
     - merkuro
