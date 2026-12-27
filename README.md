@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="assets/ChaOS.svg" width="512" title="ChaOS Logo">
+    <img src="assets/ChaOS.svg" width="256" title="ChaOS Logo">
     <h1>
         ChaOS
         <br>
