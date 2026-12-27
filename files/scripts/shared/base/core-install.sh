@@ -41,19 +41,17 @@ install-ublue-just-deps () {
 }
 
 install-ublue-just-distrobox () {
-    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
-    if [ ! -d "${JUSTFILE_DIR}" ]; then
-        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
-        exit 1
-    fi
+    JUSTFILE_DIR="/usr/share/bluebuild/justfiles/shared/base"
+    mkdir -p "${JUSTFILE_DIR}"
 
-    cat <<'EOF' > "${JUSTFILE_DIR}/92-ublue-distrobox.just"
+    cat <<'EOF' >> "${JUSTFILE_DIR}/99-ublue-things.just"
 # Create distroboxes from a defined manifest
 distrobox-assemble CONTAINER="prompt" ACTION="create" FILE="/etc/distrobox/distrobox.ini":
     #!/usr/bin/bash
     # Distroboxes are gathered from distrobox.ini, please add them there
     source /usr/lib/ujust/ujust.sh
     AssembleList {{ FILE }} {{ ACTION }} {{ CONTAINER }}
+
 EOF
 }
 
@@ -64,12 +62,21 @@ install-ublue-luks () {
     cp /tmp/ublue-config/packages-main/packages/ublue-os-luks/src/luks* /usr/libexec/
     chmod 755 /usr/libexec/luks*
 
-    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
-    if [ ! -d "${JUSTFILE_DIR}" ]; then
-        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
-        exit 1
-    fi
-    cp /tmp/ublue-config/packages-main/packages/ublue-os-just/src/recipes/15-luks.just ${JUSTFILE_DIR}/91-ublue-luks.just
+    JUSTFILE_DIR="/usr/share/bluebuild/justfiles/shared/base"
+    mkdir -p "${JUSTFILE_DIR}"
+
+    cat <<'EOF' >> "${JUSTFILE_DIR}/99-ublue-things.just"
+# Enable automatic LUKS unlock via TPM
+setup-luks-tpm-unlock:
+    #!/usr/bin/bash
+    sudo /usr/libexec/luks-enable-tpm2-autounlock
+
+# Disable automatic LUKS unlock via TPM
+remove-luks-tpm-unlock:
+    #!/usr/bin/bash
+    sudo /usr/libexec/luks-disable-tpm2-autounlock
+
+EOF
 }
 
 # Install ublue's media automount

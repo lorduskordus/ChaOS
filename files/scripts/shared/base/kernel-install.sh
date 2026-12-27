@@ -9,13 +9,10 @@ setup-sbkey () {
     "https://raw.githubusercontent.com/ublue-os/akmods/refs/heads/main/certs/public_key.der" \
     -o /etc/pki/akmods/certs/akmods-ublue.der
 
-    JUSTFILE_DIR="${CONFIG_DIRECTORY}/justfiles/shared/base"
-    if [ ! -d "${JUSTFILE_DIR}" ]; then
-        echo "Error: The directory '${JUSTFILE_DIR}' does not exist."
-        exit 1
-    fi
+    JUSTFILE_DIR="/usr/share/bluebuild/justfiles/shared/base"
+    mkdir -p "${JUSTFILE_DIR}"
 
-    cat <<'EOF' > "${JUSTFILE_DIR}/90-ublue-sbkey.just"
+    cat <<'EOF' >> "${JUSTFILE_DIR}/99-ublue-things.just"
 # Enroll Nvidia driver & KMOD signing key for secure boot - Enter password "universalblue" if prompted
 enroll-secure-boot-key:
     #!/usr/bin/bash
@@ -24,6 +21,7 @@ enroll-secure-boot-key:
     sudo mokutil --timeout -1
     echo -e "$ENROLLMENT_PASSWORD\n$ENROLLMENT_PASSWORD" | sudo mokutil --import "$SECUREBOOT_KEY"
     echo -e 'At next reboot, the mokutil UEFI menu UI will be displayed (*QWERTY* keyboard input and navigation).\nThen, select "Enroll MOK", and input "universalblue" as the password'
+
 EOF
 }
 
